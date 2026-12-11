@@ -406,7 +406,14 @@ export const DensityScatterPlot: React.FC<DensityScatterPlotProps> = ({
       </div>
 
       {/* Main ECharts Canvas */}
-      <EChartBase option={option} style={{ height }} onEvents={onChartEvents} />
+      <div role="img" aria-label={`Velocity in km/s versus peak brightness altitude in km. Density grid covers ${density.total_binned_points.toLocaleString()} observations; ${samplePoints.length} selectable representative sample points are shown.`}>
+        <EChartBase option={option} style={{ height }} onEvents={onChartEvents} />
+      </div>
+      <details className="mt-2 text-xs text-slate-300">
+        <summary className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">View density cell counts</summary>
+        <p className="mt-2">Each cell reports the number of observations in its velocity and peak altitude interval. The table lists the 20 most populated cells; the chart includes the complete density grid.</p>
+        <div className="max-h-48 overflow-auto"><table className="w-full text-left"><caption className="sr-only">Most populated velocity and peak altitude bins</caption><thead><tr><th scope="col">Velocity interval (km/s)</th><th scope="col">Peak altitude interval (km)</th><th scope="col">Observations</th></tr></thead><tbody>{[...density.grid].sort((a,b)=>b[2]-a[2]).slice(0,20).map(([x,y,count]) => { const x0=density.x_axis.min+x*density.x_axis.step; const y0=density.y_axis.min+y*density.y_axis.step; return <tr key={`${x}-${y}`}><td>{x0.toFixed(1)}–{(x0+density.x_axis.step).toFixed(1)}</td><td>{y0.toFixed(1)}–{(y0+density.y_axis.step).toFixed(1)}</td><td>{count.toLocaleString()}</td></tr>; })}</tbody></table></div>
+      </details>
 
       {/* Scientific Semantics Reminder */}
       <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400 border-t border-space-850 pt-3">

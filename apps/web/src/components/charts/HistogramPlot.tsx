@@ -148,7 +148,16 @@ export const HistogramPlot: React.FC<HistogramPlotProps> = ({
           </span>
         </div>
       )}
-      <EChartBase option={option} style={{ height }} />
+      <div role="img" aria-label={`${title ?? distribution.field} histogram. ${distribution.total_records.toLocaleString()} observations; median ${distribution.median} ${distribution.unit}.`}>
+        <EChartBase option={option} style={{ height }} />
+      </div>
+      <details className="mt-2 text-xs text-slate-300">
+        <summary className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">View histogram data</summary>
+        <p className="mt-2">{distribution.field} ({distribution.unit}); {distribution.total_records.toLocaleString()} observations. Median: {distribution.median} {distribution.unit}; mean: {distribution.mean} {distribution.unit}.</p>
+        <div className="max-h-48 overflow-auto">
+          <table className="w-full text-left"><caption className="sr-only">{distribution.field} histogram bin counts</caption><thead><tr><th scope="col">{distribution.field} interval ({distribution.unit})</th><th scope="col">Observations</th></tr></thead><tbody>{distribution.bins.map((bin) => <tr key={`${bin.bin_start}-${bin.bin_end}`}><td>{bin.bin_start} to {bin.bin_end} {distribution.unit}</td><td>{bin.count.toLocaleString()}</td></tr>)}</tbody></table>
+        </div>
+      </details>
     </div>
   );
 };

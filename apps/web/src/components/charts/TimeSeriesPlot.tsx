@@ -147,5 +147,13 @@ export const TimeSeriesPlot: React.FC<TimeSeriesPlotProps> = ({
     };
   }, [data, height, showFireballs]);
 
-  return <EChartBase option={option} style={{ height }} />;
+  return <div>
+    <div role="img" aria-label={`Monthly observation time series with ${data.monthly.length} months. ${data.monthly.reduce((sum, point) => sum + point.total_count, 0).toLocaleString()} observations in total.`}>
+      <EChartBase option={option} style={{ height }} />
+    </div>
+    <details className="mt-2 text-xs text-slate-300">
+      <summary className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">View monthly data</summary>
+      <div className="mt-2 max-h-48 overflow-auto"><table className="w-full text-left"><caption className="sr-only">Monthly meteor observations and fireball counts</caption><thead><tr><th scope="col">Month (UTC)</th><th scope="col">Observations</th>{showFireballs && <th scope="col">Fireballs (≤ −4 mag)</th>}</tr></thead><tbody>{data.monthly.map((point) => <tr key={point.date}><th scope="row">{point.date}</th><td>{point.total_count.toLocaleString()}</td>{showFireballs && <td>{point.fireball_count.toLocaleString()}</td>}</tr>)}</tbody></table></div>
+    </details>
+  </div>;
 };
