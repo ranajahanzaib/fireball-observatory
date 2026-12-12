@@ -263,6 +263,7 @@ pub struct TimeSeriesPoint {
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct TimeSeriesData {
+    pub daily: Vec<TimeSeriesPoint>,
     pub monthly: Vec<TimeSeriesPoint>,
     pub yearly: Vec<TimeSeriesPoint>,
 }

@@ -139,6 +139,18 @@ fn run_ingest(input: &Path, output: &Path, revision: &str, copy_to_web: bool) ->
             Vec<i64>,
         ),
     > = BTreeMap::new();
+    let mut daily_aggregates: BTreeMap<
+        String,
+        (
+            usize,
+            usize,
+            Vec<f64>,
+            Vec<f64>,
+            Vec<f64>,
+            Vec<f64>,
+            Vec<i64>,
+        ),
+    > = BTreeMap::new();
     let mut station_counts_map: BTreeMap<i64, usize> = BTreeMap::new();
 
     let mut elliptical_count = 0usize;
@@ -391,6 +403,36 @@ fn run_ingest(input: &Path, output: &Path, revision: &str, copy_to_web: bool) ->
                 m_entry.5.push(dur);
             }
             m_entry.6.push(st);
+
+            let day_key = dt.format("%Y-%m-%d").to_string();
+            let d_entry = daily_aggregates.entry(day_key).or_insert_with(|| {
+                (
+                    0,
+                    0,
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                )
+            });
+            d_entry.0 += 1;
+            if is_fireball {
+                d_entry.1 += 1;
+            }
+            if mag.is_finite() {
+                d_entry.2.push(mag);
+            }
+            if vg.is_finite() {
+                d_entry.3.push(vg);
+            }
+            if h.is_finite() {
+                d_entry.4.push(h);
+            }
+            if dur.is_finite() {
+                d_entry.5.push(dur);
+            }
+            d_entry.6.push(st);
 
             // Shower stats recording (top showers and sporadic)
             let s_key = if is_sp {
@@ -650,6 +692,20 @@ fn run_ingest(input: &Path, output: &Path, revision: &str, copy_to_web: bool) ->
     }
 
     // Time series
+    let mut daily_ts: Vec<TimeSeriesPoint> = Vec::new();
+    for (day, (tot, fb, mags, vgs, hs, durs, sts)) in daily_aggregates {
+        let mean_stations = sts.iter().sum::<i64>() as f64 / sts.len().max(1) as f64;
+        daily_ts.push(TimeSeriesPoint {
+            date: day,
+            total_count: tot,
+            fireball_count: fb,
+            median_magnitude: compute_percentiles(&mags).p50,
+            median_velocity: compute_percentiles(&vgs).p50,
+            median_peak_height: compute_percentiles(&hs).p50,
+            median_duration: compute_percentiles(&durs).p50,
+            stations_mean: (mean_stations * 10.0).round() / 10.0,
+        });
+    }
     let mut monthly_ts: Vec<TimeSeriesPoint> = Vec::new();
     let mut yearly_map: BTreeMap<
         String,
@@ -724,6 +780,7 @@ fn run_ingest(input: &Path, output: &Path, revision: &str, copy_to_web: bool) ->
     }
 
     let timeseries_data = TimeSeriesData {
+        daily: daily_ts,
         monthly: monthly_ts,
         yearly: yearly_ts,
     };
