@@ -6,6 +6,7 @@ import {
   formatStationCount,
   formatVelocity,
 } from "@fireball-observatory/shared";
+import type { EChartsOption } from "echarts";
 import {
   Compass,
   ExternalLink,
@@ -26,6 +27,7 @@ import {
   useVelocityDistribution,
 } from "../api/hooks";
 import { DensityScatterPlot } from "../components/charts/DensityScatterPlot";
+import { EChartBase } from "../components/charts/EChartBase";
 import { HistogramPlot } from "../components/charts/HistogramPlot";
 import { Badge } from "../components/common/Badge";
 import { ErrorState } from "../components/common/ErrorState";
@@ -594,6 +596,8 @@ export const ExplorePage: React.FC = () => {
             ))}
           </div>
 
+          <StationCountChart distribution={summary.station_distribution} total={summary.total_records} />
+
           <div className="p-4 rounded-xl bg-space-950/60 border border-space-850 text-xs text-slate-300 space-y-2">
             <div className="flex items-center gap-2 font-bold text-white">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
@@ -680,3 +684,26 @@ export const ExplorePage: React.FC = () => {
     </div>
   );
 };
+
+function StationCountChart({ distribution, total }: { distribution: Array<{ stations: number; count: number; percentage: number }>; total: number }) {
+  const ordered = [...distribution].sort((a, b) => a.stations - b.stations);
+  const option: EChartsOption = {
+    backgroundColor: "transparent",
+    aria: { enabled: true, description: `Meteor observation counts by number of observing stations. ${total.toLocaleString()} observations represented.` },
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: (items: unknown) => {
+      const item = (items as Array<{ dataIndex: number }>)[0];
+      const row = ordered[item.dataIndex];
+      return `${row.stations} ${row.stations === 1 ? "station" : "stations"}: ${row.count.toLocaleString()} observations (${row.percentage}%)`;
+    } },
+    grid: { left: 72, right: 24, top: 16, bottom: 52 },
+    xAxis: { type: "category", name: "Observing stations (count)", nameLocation: "middle", nameGap: 30, data: ordered.map((row) => String(row.stations)), axisLabel: { color: "#cbd5e1" }, nameTextStyle: { color: "#cbd5e1" } },
+    yAxis: { type: "value", name: "Observations", nameTextStyle: { color: "#cbd5e1" }, axisLabel: { color: "#cbd5e1", formatter: (value: number) => value.toLocaleString() }, splitLine: { lineStyle: { color: "rgba(148,163,184,.15)" } } },
+    series: [{ type: "bar", name: "Observations", data: ordered.map((row) => row.count), itemStyle: { color: "#22d3ee", borderRadius: [3, 3, 0, 0] } }],
+  };
+  return <section aria-label="Observation counts by station count" className="rounded-xl border border-space-800 p-4">
+    <h4 className="text-sm font-bold text-white">Full station-count distribution</h4>
+    <p className="text-xs text-slate-400 mt-1">Counts come from the complete dataset summary. A station value is the number of observing stations for an event, not station identities.</p>
+    <div role="img" aria-label={`Bar chart of observation counts by station count. ${total.toLocaleString()} total observations.`}><EChartBase option={option} style={{ height: "320px" }} /></div>
+    <details className="mt-2 text-xs text-slate-300"><summary className="cursor-pointer">View station-count data</summary><div className="max-h-48 overflow-auto"><table className="w-full text-left"><caption className="sr-only">Observation counts and percentages by observing-station count</caption><thead><tr><th scope="col">Stations per event</th><th scope="col">Observations</th><th scope="col">Share</th></tr></thead><tbody>{ordered.map((row) => <tr key={row.stations}><th scope="row">{row.stations}</th><td>{row.count.toLocaleString()}</td><td>{row.percentage}%</td></tr>)}</tbody></table></div></details>
+  </section>;
+}
