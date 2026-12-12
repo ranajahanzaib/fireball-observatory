@@ -229,7 +229,7 @@ export interface UnusualEvent {
 }
 
 export interface TimeSeriesPoint {
-  date: string; // YYYY-MM
+  date: string; // YYYY-MM-DD for daily, YYYY-MM for monthly, YYYY for yearly
   total_count: number;
   fireball_count: number;
   median_magnitude: number;
@@ -240,6 +240,7 @@ export interface TimeSeriesPoint {
 }
 
 export interface TimeSeriesData {
+  daily: TimeSeriesPoint[];
   monthly: TimeSeriesPoint[];
   yearly: TimeSeriesPoint[];
 }
