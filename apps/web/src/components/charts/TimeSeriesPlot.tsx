@@ -1,6 +1,6 @@
 import type { TimeSeriesData } from "@fireball-observatory/shared";
 import type { EChartsOption } from "echarts";
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { EChartBase } from "./EChartBase";
 
 interface TimeSeriesPlotProps {
@@ -14,10 +14,12 @@ export const TimeSeriesPlot: React.FC<TimeSeriesPlotProps> = ({
   height = "340px",
   showFireballs = true,
 }) => {
+  const [period, setPeriod] = useState<"daily" | "monthly" | "yearly">("monthly");
+  const points = data[period];
   const option: EChartsOption = useMemo(() => {
-    const dates = data.monthly.map((d) => d.date);
-    const totalCounts = data.monthly.map((d) => d.total_count);
-    const fireballCounts = data.monthly.map((d) => d.fireball_count);
+    const dates = points.map((d) => d.date);
+    const totalCounts = points.map((d) => d.total_count);
+    const fireballCounts = points.map((d) => d.fireball_count);
 
     const series: any[] = [
       {
@@ -95,10 +97,11 @@ export const TimeSeriesPlot: React.FC<TimeSeriesPlotProps> = ({
           color: "#94a3b8",
           fontFamily: "monospace",
           rotate: 35,
-          interval: (_index: number, value: string) => {
-            // Show every ~6 months
-            return value.endsWith("-01") || value.endsWith("-07");
-          },
+          interval: (_index: number, value: string) => period === "yearly"
+            ? 0
+            : period === "monthly"
+              ? value.endsWith("-01") || value.endsWith("-07")
+              : value.endsWith("-01"),
         },
         axisLine: { lineStyle: { color: "#1e2d4d" } },
         splitLine: { show: false },
@@ -145,15 +148,16 @@ export const TimeSeriesPlot: React.FC<TimeSeriesPlotProps> = ({
         },
       ],
     };
-  }, [data, height, showFireballs]);
+  }, [points, height, showFireballs]);
 
   return <div>
-    <div role="img" aria-label={`Monthly observation time series with ${data.monthly.length} months. ${data.monthly.reduce((sum, point) => sum + point.total_count, 0).toLocaleString()} observations in total.`}>
+    <div className="mb-2 flex gap-2" role="group" aria-label="Time series interval">{(["daily", "monthly", "yearly"] as const).map((value) => <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)} className={`rounded border px-3 py-1 text-xs capitalize ${period === value ? "border-cyan-500 text-cyan-300" : "border-space-700 text-slate-400"}`}>{value}</button>)}</div>
+    <div role="img" aria-label={`${period} observation time series with ${points.length} periods. ${points.reduce((sum, point) => sum + point.total_count, 0).toLocaleString()} observations in total.`}>
       <EChartBase option={option} style={{ height }} />
     </div>
     <details className="mt-2 text-xs text-slate-300">
-      <summary className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">View monthly data</summary>
-      <div className="mt-2 max-h-48 overflow-auto"><table className="w-full text-left"><caption className="sr-only">Monthly meteor observations and fireball counts</caption><thead><tr><th scope="col">Month (UTC)</th><th scope="col">Observations</th>{showFireballs && <th scope="col">Fireballs (≤ −4 mag)</th>}</tr></thead><tbody>{data.monthly.map((point) => <tr key={point.date}><th scope="row">{point.date}</th><td>{point.total_count.toLocaleString()}</td>{showFireballs && <td>{point.fireball_count.toLocaleString()}</td>}</tr>)}</tbody></table></div>
+      <summary className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">View {period} data</summary>
+      <div className="mt-2 max-h-48 overflow-auto"><table className="w-full text-left"><caption className="sr-only">{period} meteor observations and fireball counts</caption><thead><tr><th scope="col">{period === "daily" ? "UTC date" : period === "monthly" ? "Month (UTC)" : "Year (UTC)"}</th><th scope="col">Observations</th>{showFireballs && <th scope="col">Fireballs (≤ -4 mag)</th>}<th scope="col">Median magnitude (mag)</th><th scope="col">Median velocity (km/s)</th><th scope="col">Median peak altitude (km)</th><th scope="col">Median duration (s)</th></tr></thead><tbody>{points.map((point) => <tr key={point.date}><th scope="row">{point.date}</th><td>{point.total_count.toLocaleString()}</td>{showFireballs && <td>{point.fireball_count.toLocaleString()}</td>}<td>{point.median_magnitude}</td><td>{point.median_velocity}</td><td>{point.median_peak_height}</td><td>{point.median_duration}</td></tr>)}</tbody></table></div>
     </details>
   </div>;
 };
