@@ -3,10 +3,11 @@ import {
   formatMagnitude,
   formatVelocity,
 } from "@fireball-observatory/shared";
+import { SHOWER_NAMES } from "@fireball-observatory/shared";
 import { ExternalLink, Flame, Search, Sparkles, X } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useFireballs, useUnusual } from "../../api/hooks";
+import { useFireballs, useShowerDistributions, useUnusual } from "../../api/hooks";
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -23,6 +24,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
   const { data: fireballs } = useFireballs();
   const { data: unusual } = useUnusual();
+  const { data: showers } = useShowerDistributions();
 
   useEffect(() => {
     if (isOpen) {
@@ -79,6 +81,15 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           .slice(0, 4)
       : [];
 
+  const matchingShowers = trimmed.length >= 2 && showers
+    ? Object.values(showers).filter((shower) =>
+        shower.code.toLowerCase().includes(trimmed) ||
+        shower.name.toLowerCase().includes(trimmed) ||
+        (SHOWER_NAMES[shower.code] ?? "").toLowerCase().includes(trimmed),
+      ).slice(0, 8)
+    : [];
+  const directEventId = /^gmn_[a-z0-9_-]{8,}$/i.test(query.trim()) ? query.trim() : null;
+
   const handleSelectEvent = (id: string) => {
     onClose();
     navigate(`/events/${id}`);
@@ -94,6 +105,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       className="fixed inset-0 z-50 overflow-y-auto p-4 sm:p-6 md:p-20 flex items-start justify-center"
       role="dialog"
       aria-modal="true"
+      aria-label="Search events and meteor showers"
     >
       <div
         className="fixed inset-0 bg-space-950/80 backdrop-blur-sm transition-opacity"
@@ -110,6 +122,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by event ID (gmn_...), shower (GEM, Perseids), or date (2023-12-14)..."
+            aria-label="Search event IDs, UTC timestamps, shower codes, and shower names"
+            aria-controls="search-results"
             className="w-full py-4 text-sm bg-transparent text-white placeholder-slate-400 focus:outline-none"
           />
           {query && (
@@ -127,7 +141,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         </div>
 
         {/* Results Container */}
-        <div className="max-h-[60vh] overflow-y-auto p-4 space-y-4">
+        <div id="search-results" role="region" aria-label="Search results" aria-live="polite" className="max-h-[60vh] overflow-y-auto p-4 space-y-4">
           {trimmed.length < 2 && (
             <div className="py-8 text-center text-xs text-slate-400">
               <Sparkles className="w-6 h-6 text-fireball-400/60 mx-auto mb-2" />
@@ -190,6 +204,18 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             </div>
           )}
 
+          {directEventId && !matchingFireballs.some((event) => event.id.toLowerCase() === directEventId.toLowerCase()) && !matchingUnusual.some((item) => item.event.id.toLowerCase() === directEventId.toLowerCase()) && (
+            <section aria-label="Event ID result">
+              <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400 px-2 block mb-1">Open event by ID</span>
+              <button type="button" onClick={() => handleSelectEvent(directEventId)} className="w-full text-left p-2.5 rounded-lg hover:bg-space-800/80 border border-space-700 text-white font-mono text-xs">{directEventId}</button>
+            </section>
+          )}
+
+          {matchingShowers.length > 0 && <section aria-label="Meteor shower results">
+            <span className="text-[10px] uppercase font-mono tracking-wider text-astro-violet px-2 block mb-1">Meteor Showers</span>
+            <div className="space-y-1">{matchingShowers.map((shower) => <button type="button" key={shower.code} onClick={() => handleSelectShower(shower.code)} className="w-full text-left p-2.5 rounded-lg hover:bg-space-800/80 border border-transparent hover:border-space-700 text-xs text-white flex justify-between gap-3"><span>{shower.name || SHOWER_NAMES[shower.code] || shower.code}</span><span className="font-mono text-astro-violet">{shower.code}</span></button>)}</div>
+          </section>}
+
           {trimmed.length >= 2 && matchingFireballs.length > 0 && (
             <div>
               <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400 px-2 block mb-1">
@@ -235,7 +261,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
           {trimmed.length >= 2 &&
             matchingFireballs.length === 0 &&
-            matchingUnusual.length === 0 && (
+            matchingUnusual.length === 0 && matchingShowers.length === 0 && !directEventId && (
               <div className="py-8 text-center text-xs text-slate-400">
                 No matching fireball events found for "{query}".
                 <p className="mt-1 text-slate-400">
