@@ -34,6 +34,7 @@ const showerFixture = Object.fromEntries(
 
 describe("complete visitor journey", () => {
   beforeEach(() => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     vi.spyOn(hooks, "useSummary").mockReturnValue({ data: summaryFixture as never, loading: false, error: null });
     vi.spyOn(hooks, "useTimeseries").mockReturnValue({ data: { daily: timeseriesFixture.daily.slice(0, 3), monthly: timeseriesFixture.monthly.slice(0, 3), yearly: timeseriesFixture.yearly } as never, loading: false, error: null });
     vi.spyOn(hooks, "useMagnitudeDistribution").mockReturnValue({ data: magnitudeFixture as never, loading: false, error: null });
@@ -58,17 +59,23 @@ describe("complete visitor journey", () => {
 
     fireEvent.click(screen.getByRole("link", { name: /Browse .* Fireball Candidates/i }));
     expect(await screen.findByRole("heading", { name: "Brightest Meteor Catalog" })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/Brightness Threshold/i), { target: { value: "-8" } });
+    const brightnessSelect = screen.getByText("Brightness Threshold (≤ Mag)").parentElement?.querySelector("select");
+    expect(brightnessSelect).not.toBeNull();
+    fireEvent.change(brightnessSelect!, { target: { value: "-8" } });
     const eventId = fireball.id;
     expect(await screen.findByText(eventId)).toBeInTheDocument();
-    fireEvent.click(screen.getByTitle("Open Quick View"));
+    const eventRow = screen.getByText(eventId).closest("tr");
+    expect(eventRow).not.toBeNull();
+    fireEvent.click(within(eventRow!).getByTitle("Open Quick View"));
     const quickView = screen.getByRole("dialog");
     fireEvent.click(within(quickView).getByRole("link", { name: /Inspect Full Event Profile/i }));
     expect(await screen.findByRole("heading", { name: eventId })).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole("link", { name: /Explore Data/i })[0]);
     expect(await screen.findByRole("heading", { name: "Observational Data Explorer" })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Shower:"), { target: { value: "GEM" } });
+    const showerSelect = screen.getByText("Shower:").parentElement?.querySelector("select");
+    expect(showerSelect).not.toBeNull();
+    fireEvent.change(showerSelect!, { target: { value: "GEM" } });
     expect(screen.getByText("Geminids (GEM)")).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole("link", { name: /Shower Comparison/i })[0]);
